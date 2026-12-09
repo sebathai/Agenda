@@ -3,6 +3,6 @@
   "appName": "Agenda",
   "webDir": "www",
   "android": {
-    "adjustMarginsForEdgeToEdge": "force"
+    "adjustMarginsForEdgeToEdge": "disable"
   }
 }

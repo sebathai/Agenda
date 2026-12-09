@@ -4,6 +4,7 @@ import { initializeApp } from 'firebase/app';
 import { initializeAuth, indexedDBLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, collection, doc, setDoc, onSnapshot } from 'firebase/firestore';
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyD7AtBJZeSA5byhC_8vhnunk29Edi-6X9c',
@@ -19,6 +20,19 @@ const auth = initializeAuth(app, { persistence: indexedDBLocalPersistence });
 const fs = initializeFirestore(app, { localCache: persistentLocalCache() });
 const native = Capacitor.isNativePlatform();
 const Sveglia = registerPlugin('Sveglia');
+
+/* barra di stato (ora, batteria, notifiche) visibile, con icone scure */
+let barColor = '';
+function statusBar(col) {
+  if (!native) return;
+  col = col || '#c8bfb3';
+  if (col === barColor) return;
+  barColor = col;
+  StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
+  StatusBar.setStyle({ style: Style.Light }).catch(() => {});
+  StatusBar.setBackgroundColor({ color: col }).catch(() => {});
+}
+statusBar();
 
 /* ---------- accesso ---------- */
 let userResolve;
@@ -147,6 +161,7 @@ function scheduleNow() {
 }
 window.agendaChanged = (weeks, settings) => {
   lastData = [weeks, settings];
+  statusBar(settings.col);
   clearTimeout(schedT);
   schedT = setTimeout(scheduleNow, 1200);
 };

@@ -40,6 +40,23 @@ if (!m.includes('USE_EXACT_ALARM')) {
   fs.writeFileSync(mf, m);
 }
 
+// Niente schermo "da bordo a bordo": barra di stato visibile e tastiera che ridimensiona l'app
+const st = 'android/app/src/main/res/values/styles.xml';
+if (fs.existsSync(st)) {
+  let x = fs.readFileSync(st, 'utf8');
+  if (!x.includes('windowOptOutEdgeToEdgeEnforcement')) {
+    x = x.replace(/(<style name="AppTheme[^"]*"[^>]*>)/g, '$1\n        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>');
+    fs.writeFileSync(st, x);
+  }
+}
+{
+  let mm = fs.readFileSync(mf, 'utf8');
+  if (!/MainActivity"[^>]*windowSoftInputMode|windowSoftInputMode[^>]*MainActivity"/.test(mm)) {
+    mm = mm.replace(/(<activity\b[^>]*?android:name="[^"]*MainActivity")/, '$1\n            android:windowSoftInputMode="adjustResize"');
+    fs.writeFileSync(mf, mm);
+  }
+}
+
 // Firma sempre uguale, così gli aggiornamenti si installano sopra la versione vecchia
 const gf = 'android/app/build.gradle';
 let g = fs.readFileSync(gf, 'utf8');

@@ -1,0 +1,8 @@
+{
+  "appId": "it.evoluzioneelettrica.agenda",
+  "appName": "Agenda",
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force"
+  }
+}

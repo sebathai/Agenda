@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Agenda</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
@@ -16,7 +16,8 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box}
+body{display:flex;flex-direction:column;height:100vh;height:var(--apph,100dvh);overflow:hidden}
+html{overflow:hidden}
 body>*{flex:none}
 body{margin:0;color:var(--ink);font:16px/1.4 Roboto,system-ui,sans-serif;overflow-x:clip;background:var(--wood)}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -380,9 +381,9 @@ function keepVisible(){const a=document.activeElement;if(!a||!(a.classList.conta
   const mid=top+(bot+12-top)/2,d=(r.top+r.height/2)-mid;
   const ns=Math.max(0,Math.round(shift+d));if(Math.abs(ns-shift)>2){shift=ns;R.style.setProperty('--shift',ns+'px')}}
 let kvT;function kvSoon(ms){clearTimeout(kvT);kvT=setTimeout(keepVisible,ms)}
-let maxH=0,kbOpen=false;addEventListener('orientationchange',()=>{maxH=0});
+let maxH=0,kbOpen=false;addEventListener('orientationchange',()=>{maxH=0;R.style.removeProperty('--apph');setTimeout(kbCheck,400)});
 function endEdit(){const a=document.activeElement;if(a&&a.classList&&(a.classList.contains('tx')||a.classList.contains('nli')))a.blur();kbOpen=false;shift=0;R.style.setProperty('--shift','0px')}
-function kbCheck(){if(!vv)return;const h=Math.min(vv.height,innerHeight);maxH=Math.max(maxH,vv.height,innerHeight);
+function kbCheck(){if(!vv)return;const h=Math.min(vv.height,innerHeight);maxH=Math.max(maxH,vv.height,innerHeight);if(h>=maxH-120)R.style.setProperty('--apph',h+'px');
   if(h<maxH-120)kbOpen=true;
   else if(kbOpen)endEdit()}
 addEventListener('resize',()=>{kbCheck();kvSoon(150)});
@@ -393,6 +394,8 @@ setInterval(()=>{const a=document.activeElement,ed=a&&a.classList&&(a.classList.
   if(sig!==lastSig){lastSig=sig;vvUpd();kbCheck();if(ed)kvSoon(150)}},400);
 if(navigator.virtualKeyboard&&navigator.virtualKeyboard.addEventListener){navigator.virtualKeyboard.addEventListener('geometrychange',e=>{const h=e.target.boundingRect.height;if(h>0)kbOpen=true;else if(kbOpen)endEdit()})}
 
+addEventListener('scroll',()=>{if(scrollY||scrollX)scrollTo(0,0)});
+setTimeout(kbCheck,0);
 if(vv){vv.addEventListener('resize',()=>{vvUpd();kbCheck();kvSoon(150)});vv.addEventListener('scroll',()=>{vvUpd()})}vvUpd();
 document.addEventListener('focusin',()=>kvSoon(80));
 document.addEventListener('focusout',()=>kvSoon(120));

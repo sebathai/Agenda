@@ -5,6 +5,7 @@ import { initializeAuth, indexedDBLocalPersistence, onAuthStateChanged, signInWi
 import { initializeFirestore, persistentLocalCache, collection, doc, setDoc, onSnapshot } from 'firebase/firestore';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { dateKey, upcoming } from './mensili.mjs';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyD7AtBJZeSA5byhC_8vhnunk29Edi-6X9c',
@@ -146,6 +147,13 @@ function computeAlarms(weeks, settings) {
       }
     }
   }
+  // promemoria mensili: un anno intero già programmato, così suonano anche se l'app resta chiusa
+  for (const r of settings.rm || []) {
+    for (const d of upcoming(r)) {
+      if (d.getTime() <= now + 5000) continue;
+      out.push({ id: hashId('m' + r.id + dateKey(d)), at: d.getTime(), title: 'Promemoria mensile', body: r.text });
+    }
+  }
   out.sort((a, b) => a.at - b.at);
   return out.slice(0, 400);
 }
@@ -276,7 +284,7 @@ function importUI() {
     try {
       e.style.color = '#6f6a63'; e.textContent = 'Importazione in corso…';
       for (const id in d.weeks || {}) if (/^w\d{4}-\d{2}$/.test(id)) await setDoc(doc(c, id), d.weeks[id]);
-      if (d.settings) await setDoc(doc(c, 'settings'), d.settings);
+      if (d.settings) await setDoc(doc(c, 'settings'), d.settings, { merge: true }); // merge: non cancella i promemoria mensili
       if (typeof d.gnote === 'string') await setDoc(doc(c, 'notes'), { text: d.gnote });
       ov.remove();
       alertBox('Dati importati!');

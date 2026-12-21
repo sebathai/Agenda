@@ -80,6 +80,8 @@ button{cursor:pointer}
 .full .row{min-height:46px;border-bottom-width:2px}
 .day:last-child{border-bottom:0}
 @media(max-width:600px){.book{margin:0 4px 8px;border-radius:10px}.coil{background-size:18px 9px;background-position:center 6px}.we .day{height:calc((var(--ch) - 10px) / 2)}.dh{font-size:13px;padding:1px 2px 1px 8px;gap:4px}.ex{width:24px;height:24px}.ex svg{width:13px;height:13px}.row{gap:.35em;padding:0 .35em}}
+.rmd{display:block;flex:none;width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:2px 12px;font-size:13px;font-weight:700;color:var(--red);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rmd.ok{color:var(--mute);text-decoration:line-through}
+@media(max-width:600px){.rmd{font-size:11px;padding:1px 8px}}
 .load{max-width:1100px;width:100%;margin:0 auto;padding:0 14px 8px;font-size:13px;color:light-dark(#4a3520,#d9c6b0)}
 </style>
 <p class="load" id="load" hidden></p>
@@ -131,6 +133,7 @@ button{cursor:pointer}
 .b{min-height:48px;padding:0 18px;border-radius:10px;border:2px solid var(--line);background:var(--btn);font-weight:500}
 .b.pri{background:var(--ink);color:var(--paper);border-color:var(--ink);margin-left:auto}
 .b.del{color:var(--red)}
+.sh label.rep{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:16px;color:inherit}.sh .rep input{width:22px;min-height:22px;flex:none}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .res{list-style:none;margin:12px 0 0;padding:0}
 .res button{display:block;width:100%;text-align:left;border:0;border-bottom:2px solid var(--line);background:none;padding:10px 4px}
@@ -209,6 +212,19 @@ const isDone=(dk,h)=>!!(week(wid(parse(dk))).done||{})[dk+'|'+h];
 function setDone(dk,h,v){const id=wid(parse(dk)),w=JSON.parse(JSON.stringify(week(id)));w.done=w.done||{};if(v)w.done[dk+'|'+h]=true;else delete w.done[dk+'|'+h];weeks[id]=w;persist(id);render()}
 const TICK='<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
 
+/* ---- promemoria mensili (salvati nelle impostazioni, date calcolate in src/mensili.mjs) ---- */
+const M=window.mensili;
+const rems=()=>M&&settings.rm||[];
+const hm=r=>pad(r.h)+':'+pad(r.mi||0);
+function saveRem(list){settings={...settings,rm:list};persist('settings');render()}
+const putRem=r=>saveRem([...rems().filter(x=>x.id!==r.id),r]);
+const delRem=id=>saveRem(rems().filter(x=>x.id!==id));
+/* segna fatta la scadenza più vecchia ancora aperta: passa a quella del mese dopo */
+function doneRem(id){const r=rems().find(x=>x.id===id);if(!r)return;putRem({...r,from:M.dayAfter(M.nextFrom(r,r.from))});toast('Fatto! Ti avviso di nuovo il mese prossimo',()=>putRem(r))}
+function remDay(dk){const[y,m]=dk.split('-').map(Number);
+  return rems().filter(r=>dk>=r.start&&M.dateKey(M.inMonth(r,y,m-1))===dk).sort((a,b)=>hm(a).localeCompare(hm(b)))
+    .map(r=>`<button type="button" class="rmd${dk<r.from?' ok':''}" data-r="${esc(r.id)}">↻ ${hm(r)} ${esc(r.text)}</button>`).join('')}
+
 /* ---- disegno ---- */
 function rows(dk,from,to,ck){
   const es=week(wid(parse(dk))).days[dk]||{};
@@ -218,7 +234,7 @@ function rows(dk,from,to,ck){
 const EX='<svg viewBox="0 0 24 24"><path d="M14 3h7v7h-2V6.4l-5.3 5.3-1.4-1.4L17.6 5H14zM5 14h2v3.6l5.3-5.3 1.4 1.4L8.4 19H12v2H5z"/></svg>';
 function card(i){
   const d=add(cur,i),dk=key(d),td=dk===key(new Date()),r=rows(dk,settings.start,settings.end),n=(r.match(/class="row"/g)||[]).length||1;
-  return `<section class="day${td?' today':''}"><div class="dh"><b class="${td?'td':''}">${DN[i]}</b><span>${d.getDate()} ${MN[d.getMonth()]}</span><button class="ex" data-x="${dk}" aria-label="Apri ${DN[i]}">${EX}</button></div><div class="rows" style="--n:${n}">${r}</div></section>`;
+  return `<section class="day${td?' today':''}"><div class="dh"><b class="${td?'td':''}">${DN[i]}</b><span>${d.getDate()} ${MN[d.getMonth()]}</span><button class="ex" data-x="${dk}" aria-label="Apri ${DN[i]}">${EX}</button></div>${remDay(dk)}<div class="rows" style="--n:${n}">${r}</div></section>`;
 }
 const editing=()=>document.activeElement&&document.activeElement.classList.contains('tx');
 let needRender=false,lastWk=null;
@@ -257,7 +273,7 @@ const MO={gennaio:0,gen:0,febbraio:1,feb:1,marzo:2,mar:2,aprile:3,apr:3,maggio:4
 const NUM={un:1,uno:1,una:1,due:2,tre:3,quattro:4,cinque:5,sei:6,sette:7};
 const E='(?=[\\s,.;:!?]|$)';
 function parseQ(s){
-  let t=' '+s+' ',d=null,h=null,m=null;const t0=add(new Date(),0);
+  let t=' '+s+' ',d=null,h=null,m=null,day=null;const t0=add(new Date(),0);
   const cut=re=>{const x=t.match(re);if(x)t=t.slice(0,x.index)+' '+t.slice(x.index+x[0].length);return x};
   let x;
   if(x=cut(new RegExp('\\s(dopodomani)'+E,'i')))d=add(t0,2);
@@ -267,7 +283,7 @@ function parseQ(s){
   else if(x=cut(new RegExp('\\s(?:il\\s+|del\\s+)?(\\d{1,2})[/-](\\d{1,2})(?:[/-](\\d{2,4}))?'+E,'i'))){let y=x[3]?+x[3]:t0.getFullYear();if(y<100)y+=2000;d=new Date(y,+x[2]-1,+x[1]);if(!x[3]&&d<t0)d=new Date(y+1,+x[2]-1,+x[1])}
   else if(x=cut(new RegExp('\\s(?:il\\s+)?(\\d{1,2})\\s+('+Object.keys(MO).join('|')+')(?:\\s+(\\d{4}))?'+E,'i'))){const y=x[3]?+x[3]:t0.getFullYear();d=new Date(y,MO[x[2].toLowerCase()],+x[1]);if(!x[3]&&d<t0)d=new Date(y+1,MO[x[2].toLowerCase()],+x[1])}
   else if(x=cut(new RegExp('\\s(?:il\\s+|la\\s+|per\\s+)?('+Object.keys(WD).join('|')+')(?:\\s+prossim[oa])?'+E,'i'))){const w=WD[x[1].toLowerCase()];let n=(w-t0.getDay()+7)%7;if(n===0)n=7;d=add(t0,n)}
-  else if(x=cut(new RegExp('\\sil\\s+(\\d{1,2})'+E,'i'))){d=new Date(t0.getFullYear(),t0.getMonth(),+x[1]);if(d<t0)d=new Date(t0.getFullYear(),t0.getMonth()+1,+x[1])}
+  else if(x=cut(new RegExp('\\sil\\s+(\\d{1,2})'+E,'i'))){day=+x[1];d=new Date(t0.getFullYear(),t0.getMonth(),+x[1]);if(d<t0)d=new Date(t0.getFullYear(),t0.getMonth()+1,+x[1])}
   if(d&&h==null&&(x=cut(new RegExp('^\\s*(\\d{1,2})(?:[:.](\\d{2}))?'+E))))h=+x[1],m=x[2]||null;
   if(h==null&&(x=cut(new RegExp("\\s(?:alle|all'|ore|h|dalle|verso le|per le)\\s*(\\d{1,2})(?:[:.](\\d{2}))?"+E,'i'))||(x=cut(new RegExp('\\s(\\d{1,2})[:.](\\d{2})'+E))))){h=+x[1];m=x[2]||null}
   let pm=cut(new RegExp('\\s(?:del\\s+|di\\s+)?(pomeriggio|sera)'+E,'i')),am=cut(new RegExp('\\s(?:del(?:la)?\\s+|di\\s+)?(mattina|mattino)'+E,'i'));
@@ -275,7 +291,17 @@ function parseQ(s){
   if(h!=null&&h>23)h=null;
   t=t.replace(/\s+/g,' ').trim().replace(/^(?:alle|ore|il|la|di|del|per|a)\s+/i,'').replace(/\s+(?:alle|ore|il|la|di|del|per|a)$/i,'').trim();
   if(m&&m!=='00'&&h!=null)t=h+':'+m+' '+t;
-  return{d:d||t0,h,text:t,dateSet:!!d};
+  return{d:d||t0,h,text:t,dateSet:!!d,day};
+}
+/* "ogni mese", "ogni 16", "il 16 del mese", "il primo di ogni mese"… */
+function parseRep(s){
+  let t=' '+s+' ',rep=false;const sw=(re,to)=>{const n=t.replace(re,to);if(n!==t){t=n;rep=true}};
+  t=t.replace(new RegExp('\\s(il|ogni)\\s+(?:primo|1°|1º)'+E,'i'),' $1 1').replace(new RegExp('\\s(il|ogni)\\s+giorno\\s+(\\d{1,2})'+E,'i'),' $1 $2');
+  sw(new RegExp('\\s(?:il|ogni)\\s+(\\d{1,2})\\s+(?:del|di\\s+ogni)\\s+mese'+E,'i'),' il $1 ');
+  sw(new RegExp('\\s(?:di\\s+)?(?:ogni\\s+mese|tutti\\s+i\\s+mesi|mensilmente)'+E,'i'),' ');
+  sw(new RegExp('\\sogni\\s+(\\d{1,2})(?!\\s+(?:giorn|or[ae](?!\\s+\\d)|settiman|minut|mes|ann))'+E,'i'),' il $1');
+  if(/\smensil[ei](?=\s)/i.test(t))rep=true;
+  return{s:t.trim(),rep};
 }
 function freeHour(dk){
   const es=week(wid(parse(dk))).days[dk]||{};let from=settings.start;
@@ -284,16 +310,35 @@ function freeHour(dk){
   return Math.min(Math.max(from,settings.start),23);
 }
 function quickAdd(ed){
-  if(!(ed&&ed.dk))ed=null;
-  open(`<h2>${ed?'Modifica appuntamento':'Nuovo appuntamento'}</h2><form id="qf"><input id="qi" placeholder="es. domani alle 10 sopralluogo Rossi" autocomplete="off" enterkeyhint="done"><div class="pv" id="pv"></div><p class="hint">Scrivi giorno e ora come ti viene: oggi, domani, venerdì, 12/12, 15 dicembre, tra 3 giorni, alle 9, ore 14:30, alle 3 del pomeriggio…</p><div class="acts">${ed?'<button type="button" class="b del" id="qDel">Elimina</button>':''}<button type="button" class="b" id="qNo">Annulla</button><button class="b pri" id="qOk">${ed?'Salva':'Aggiungi'}</button></div></form>`);
-  const pv=$('#pv');let res=null;
-  if(ed){let t=getEntry(ed.dk,ed.h),mm='00';const m=t.match(/^(\d{1,2})[:.](\d{2})\s+/);if(m&&+m[1]===ed.h){mm=m[2];t=t.slice(m[0].length)}const d=parse(ed.dk);
+  if(!(ed&&(ed.dk||ed.rem)))ed=null;
+  const er=ed&&ed.rem||null;
+  open(`<h2>${er?'Modifica promemoria mensile':ed?'Modifica appuntamento':'Nuovo appuntamento'}</h2><form id="qf"><input id="qi" placeholder="es. domani alle 10 sopralluogo Rossi" autocomplete="off" enterkeyhint="done">${M?`<label class="rep"><input type="checkbox" id="qR"${er?' checked':''}> Ripeti ogni mese</label>`:''}<div class="pv" id="pv"></div><p class="hint">Scrivi giorno e ora come ti viene: oggi, domani, venerdì, 12/12, 15 dicembre, tra 3 giorni, alle 9, ore 14:30, alle 3 del pomeriggio… Per tasse e pagamenti: ogni 16 alle 9 F24.</p><div class="acts">${ed?'<button type="button" class="b del" id="qDel">Elimina</button>':''}<button type="button" class="b" id="qNo">Annulla</button><button class="b pri" id="qOk">${ed?'Salva':'Aggiungi'}</button></div></form>`);
+  const pv=$('#pv'),qR=$('#qR');let res=null,wasRep=false;
+  if(er){const qi=$('#qi');qi.value='il '+er.day+' alle '+er.h+(er.mi?':'+pad(er.mi):'')+(er.h<7?' di mattina':'')+' '+er.text;
+    $('#qDel').onclick=()=>{close();delRem(er.id);toast('Promemoria mensile eliminato',()=>putRem(er))}}
+  else if(ed){let t=getEntry(ed.dk,ed.h),mm='00';const m=t.match(/^(\d{1,2})[:.](\d{2})\s+/);if(m&&+m[1]===ed.h){mm=m[2];t=t.slice(m[0].length)}const d=parse(ed.dk);
     const qi=$('#qi');qi.value=pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+' alle '+ed.h+(mm!=='00'?':'+mm:'')+' '+t;setTimeout(()=>{const l=qi.value.length;try{qi.setSelectionRange(l,l)}catch(_){}},80);
     $('#qDel').onclick=()=>{const old=getEntry(ed.dk,ed.h);setEntry(ed.dk,ed.h,'');close();toast('Appuntamento eliminato',()=>{setEntry(ed.dk,ed.h,old,true);const id=wid(parse(ed.dk)),w=JSON.parse(JSON.stringify(week(id)));w.appt=w.appt||{};w.appt[ed.dk+'|'+ed.h]=true;weeks[id]=w;persist(id);render()})}}
   const upd=()=>{
     const v=$('#qi').value.trim();
     if(!v){pv.className='pv';pv.innerHTML='<span>Qui vedi dove lo metto.</span>';$('#qOk').disabled=true;res=null;return}
-    const p=parseQ(v),dk=key(p.d),h=p.h!=null?p.h:freeHour(dk);
+    const pr=M?parseRep(v):{s:v,rep:false};if(pr.rep&&!wasRep)qR.checked=true;wasRep=pr.rep;
+    const p=parseQ(pr.s);
+    if(M&&qR.checked){
+      const mm=p.text.match(/^(\d{1,2})[:.](\d{2})\s+/),min=mm&&+mm[1]===p.h?+mm[2]:0,text=min?p.text.slice(mm[0].length):p.text;
+      const r={id:er?er.id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),text:text.trim(),day:p.day!=null?p.day:er&&!p.dateSet?er.day:p.d.getDate(),h:p.h!=null?p.h:9,mi:min};
+      const bad=r.day<1||r.day>31||min>59?'Giorno o ora non validi':!r.text?'Scrivi anche che cosa devi ricordare':'';
+      if(!bad){
+        /* se cambia solo il testo restano le scadenze già segnate; altrimenti si riparte da adesso */
+        if(er&&er.day===r.day&&er.h===r.h&&(er.mi||0)===r.mi){r.start=er.start;r.from=er.from}
+        else{r.from=M.firstStart(r,p.day!=null?key(new Date()):key(p.d));if(er&&er.from>r.from)r.from=er.from;r.start=r.from}
+      }
+      res=bad?null:{rem:r};
+      pv.className='pv'+(bad?' bad':'');pv.innerHTML='<span></span><b></b>';
+      if(bad)pv.firstChild.textContent=bad;
+      else{const n=M.nextFrom(r,r.from);pv.firstChild.textContent='Ogni mese il giorno '+r.day+(r.day>28?' (o l\'ultimo del mese)':'')+' alle '+hm(r)+' · prossimo: '+fmt(n)+' '+n.getFullYear();pv.lastChild.textContent=r.text}
+      $('#qOk').disabled=!!bad;return}
+    const dk=key(p.d),h=p.h!=null?p.h:freeHour(dk);
     res={dk,h,text:p.text||v};
     const sun=p.d.getDay()===0;
     pv.className='pv'+(sun?' bad':'');
@@ -302,14 +347,17 @@ function quickAdd(ed){
     pv.lastChild.textContent=res.text;
     $('#qOk').disabled=sun;
   };
-  $('#qi').oninput=upd;upd();
+  $('#qi').oninput=upd;if(qR)qR.onchange=upd;upd();
   $('#qNo').onclick=close;
   $('#qf').onsubmit=e=>{e.preventDefault();if(!res||$('#qOk').disabled)return;
-    if(ed)setEntry(ed.dk,ed.h,'',true);
+    if(ed&&ed.dk)setEntry(ed.dk,ed.h,'',true);
+    if(res.rem){const r=res.rem;close();putRem(r);toast((er?'Modificato: ':'Aggiunto: ')+'ogni mese il '+r.day+' alle '+hm(r));return}
+    if(er)settings={...settings,rm:rems().filter(x=>x.id!==er.id)},persist('settings');
     const ex=getEntry(res.dk,res.h);setEntry(res.dk,res.h,ex?ex+' · '+res.text:res.text,true);{const id=wid(parse(res.dk)),w=JSON.parse(JSON.stringify(week(id)));w.appt=w.appt||{};w.appt[res.dk+'|'+res.h]=true;weeks[id]=w;persist(id)}
     cur=monday(parse(res.dk));close();render();
     const rr=res;toast((ed?'Modificato: ':'Aggiunto: ')+fmt(parse(rr.dk))+' alle '+pad(rr.h)+':00')};
 }
+function openRem(id){const r=rems().find(x=>x.id===id);if(r)quickAdd({rem:r})}
 function weekSheet(){
   open(`<h2>Settimana ${iso(cur).w}</h2><div class="two"><button class="b" id="wP">‹ Precedente</button><button class="b" id="wN">Successiva ›</button></div><div class="acts"><button class="b pri" id="wT" style="margin:0;flex:1">Vai a oggi</button></div><label for="wD">Vai alla data</label><input type="date" id="wD" value="${key(cur)}"><p class="hint">Sul telefono puoi anche scorrere a destra o a sinistra sulle pagine per cambiare settimana.</p>`);
   $('#wP').onclick=()=>{go(-1);close()};$('#wN').onclick=()=>{go(1);close()};
@@ -329,11 +377,13 @@ function findSheet(){
     if(q)for(const id in weeks){const w=weeks[id];if(id==='settings'||!w)continue;
       for(const dk in w.days||{})for(const h in w.days[dk])if(String(w.days[dk][h]).toLowerCase().includes(q))out.push([dk,+h,w.days[dk][h]]);
       if((w.note||'').toLowerCase().includes(q))out.push([null,id,w.note])}
+    if(q)rems().forEach(r=>{if(r.text.toLowerCase().includes(q))out.push([null,'r',r])});
     out.sort((a,b)=>String(b[0]).localeCompare(String(a[0]))||a[1]-b[1]);
-    $('#rs').innerHTML=!q?'<p class="hint">Cerca tra tutti gli impegni e le note salvate.</p>':out.length?out.slice(0,80).map(([dk,h,t])=>dk?`<li><button data-d="${dk}" data-h="${h}"><small>${esc(fmt(parse(dk)))} ${parse(dk).getFullYear()} · ${h}:00</small><b>${esc(t)}</b></button></li>`:`<li><button data-w="${esc(h)}"><small>Note settimana ${esc(h.split('-')[1])} · ${esc(h.slice(1,5))}</small><b>${esc(t.slice(0,120))}</b></button></li>`).join(''):'<p class="hint">Nessun risultato.</p>';
+    $('#rs').innerHTML=!q?'<p class="hint">Cerca tra tutti gli impegni e le note salvate.</p>':out.length?out.slice(0,80).map(([dk,h,t])=>dk?`<li><button data-d="${dk}" data-h="${h}"><small>${esc(fmt(parse(dk)))} ${parse(dk).getFullYear()} · ${h}:00</small><b>${esc(t)}</b></button></li>`:h==='r'?`<li><button data-r="${esc(t.id)}"><small>Ogni mese il ${t.day} · ${hm(t)}</small><b>${esc(t.text)}</b></button></li>`:`<li><button data-w="${esc(h)}"><small>Note settimana ${esc(h.split('-')[1])} · ${esc(h.slice(1,5))}</small><b>${esc(t.slice(0,120))}</b></button></li>`).join(''):'<p class="hint">Nessun risultato.</p>';
   };
   $('#q').oninput=run;run();
   $('#rs').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.r)return openRem(b.dataset.r);
     if(b.dataset.d){cur=monday(parse(b.dataset.d));close();render();openFull(b.dataset.d,+b.dataset.h)}
     else{const[y,w]=b.dataset.w.slice(1).split('-').map(Number);const j4=new Date(y,0,4);cur=add(monday(j4),7*(w-1));render();focusNote()}};
 }
@@ -357,9 +407,9 @@ function setSheet(){
 
 /* ---- vista giorno intero ---- */
 let fDay=null;
-function renderFull(){$('#fT').textContent=fmt(parse(fDay));$('#fRows').innerHTML=rows(fDay,0,23,true)}
+function renderFull(){$('#fT').textContent=fmt(parse(fDay));$('#fRows').innerHTML=remDay(fDay)+rows(fDay,0,23,true)}
 function openFull(dk,fh){fDay=dk;$('#fv').hidden=false;renderFull();const i=$('#fRows').querySelector(`[data-h="${fh!=null?fh:settings.start}"]`);if(i){const r=i.closest('.row');$('#fRows').scrollTop=r.offsetTop-$('#fRows').offsetTop-8;if(fh!=null)i.focus()}}
-$('#fRows').addEventListener('click',e=>{const c=e.target.closest('.ck');if(!c)return;e.preventDefault();const dk=c.dataset.d,h=+c.dataset.h,v=!isDone(dk,h);setDone(dk,h,v);if(v)toast('Fatto!',()=>setDone(dk,h,false))});
+$('#fRows').addEventListener('click',e=>{const q=e.target.closest('.rmd');if(q){$('#fv').hidden=true;return openRem(q.dataset.r)}const c=e.target.closest('.ck');if(!c)return;e.preventDefault();const dk=c.dataset.d,h=+c.dataset.h,v=!isDone(dk,h);setDone(dk,h,v);if(v)toast('Fatto!',()=>setDone(dk,h,false))});
 $('#fClose').onclick=()=>{$('#fv').hidden=true};
 const step=(dk,n)=>{let d=add(parse(dk),n);if(d.getDay()===0)d=add(d,n);return key(d)};
 $('#fPrev').onclick=()=>{fDay=step(fDay,-1);cur=monday(parse(fDay));render()};
@@ -402,7 +452,7 @@ document.addEventListener('focusout',()=>kvSoon(120));
 
 function focusEnd(i){if(!i)return;i.focus();const l=i.value.length;try{i.setSelectionRange(l,l)}catch(_){}}
 $('#book').addEventListener('mousedown',e=>{const r=e.target.closest('.row');if(r&&!r.closest('.day').contains(document.activeElement))e.preventDefault()});
-$('#book').addEventListener('click',e=>{const x=e.target.closest('.ex');if(x)return openFull(x.dataset.x);
+$('#book').addEventListener('click',e=>{const x=e.target.closest('.ex');if(x)return openFull(x.dataset.x);const q=e.target.closest('.rmd');if(q)return openRem(q.dataset.r);
   const r=e.target.closest('.row');if(!r)return;const day=r.closest('.day');
   if(day.contains(document.activeElement))return;
   e.preventDefault();focusEnd(pickTx(day))});
@@ -414,14 +464,16 @@ function renderUp(){
   const now=new Date(),tk=key(now),nh=now.getHours(),tm=key(add(now,1)),out=[];
   for(const id in weeks){const w=weeks[id];if(!w||!w.days)continue;
     for(const dk in w.days){for(const h in w.days[dk]){if(!(w.appt&&w.appt[dk+'|'+h]))continue;if(w.done&&w.done[dk+'|'+h])continue;out.push([dk,+h,w.days[dk][h]])}}}
+  for(const r of rems())out.push([M.dateKey(M.nextFrom(r,r.from)),r.h,r.text,r]);
   out.sort((a,b)=>a[0].localeCompare(b[0])||a[1]-b[1]);
   const up=$('#up');
   const nl=settings.nl||5,fill=k=>'<li></li>'.repeat(Math.max(0,k));
   if(!out.length){up.innerHTML='<li class="ue">Nessun appuntamento in programma</li>'+fill(nl-1);return}
-  const sh=out.slice(0,Math.max(nl,30));up.innerHTML=sh.map(([dk,h,t])=>{const late=dk<tk||(dk===tk&&h<nh),d=parse(dk),lb=dk===tk?'Oggi':dk===tm?'Domani':pad(d.getDate())+'/'+pad(d.getMonth()+1);
+  const sh=out.slice(0,Math.max(nl,30));up.innerHTML=sh.map(([dk,h,t,r])=>{const late=dk<tk||(dk===tk&&h<nh),d=parse(dk),lb=dk===tk?'Oggi':dk===tm?'Domani':pad(d.getDate())+'/'+pad(d.getMonth()+1);
+    if(r)return `<li><button type="button" class="ck" data-r="${esc(r.id)}" aria-label="Segna come fatto">${TICK}</button><button class="it" data-r="${esc(r.id)}"><span class="ud${late?' late':''}">↻ ${lb} ${hm(r)}</span><span class="ut">${esc(t)}</span></button></li>`;
     return `<li><button type="button" class="ck" data-d="${dk}" data-h="${h}" aria-label="Segna come fatto">${TICK}</button><button class="it" data-d="${dk}" data-h="${h}"><span class="ud${late?' late':''}">${lb} ${pad(h)}:00</span><span class="ut">${esc(t)}</span></button></li>`}).join('')+fill(nl-sh.length);
 }
-$('#up').onclick=e=>{const c=e.target.closest('.ck');if(c){const dk=c.dataset.d,h=+c.dataset.h;setDone(dk,h,true);toast('Fatto!',()=>setDone(dk,h,false));return}const b=e.target.closest('button');if(!b)return;quickAdd({dk:b.dataset.d,h:+b.dataset.h})};
+$('#up').onclick=e=>{const c=e.target.closest('.ck');if(c&&c.dataset.r)return doneRem(c.dataset.r);if(c){const dk=c.dataset.d,h=+c.dataset.h;setDone(dk,h,true);toast('Fatto!',()=>setDone(dk,h,false));return}const b=e.target.closest('button');if(!b)return;if(b.dataset.r)return openRem(b.dataset.r);quickAdd({dk:b.dataset.d,h:+b.dataset.h})};
 function commit(inp){
   const dk=inp.dataset.d,h=+inp.dataset.h,old=getEntry(dk,h),v=inp.value.trim();
   if(v===old)return;

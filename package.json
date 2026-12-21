@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "test": "node --test test/*.test.mjs",
     "bundle": "esbuild src/main.js --bundle --format=iife --minify --target=es2019 --outfile=www/app.js"
   },
   "dependencies": {

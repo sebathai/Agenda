@@ -17,7 +17,8 @@ public class ActionReceiver extends BroadcastReceiver {
         Ringer.stop(c, id);
         if (SNOOZE.equals(action)) {
             long at = System.currentTimeMillis() + AlarmStore.snooze(c) * 60000L;
-            AlarmScheduler.set(c, id, at, title == null ? "Agenda" : title, body == null ? "" : body);
+            AlarmStore.addSnoozed(c, id, at, title == null ? "Agenda" : title, body == null ? "" : body);
+            AlarmScheduler.refresh(c);
         }
     }
 }

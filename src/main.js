@@ -5,6 +5,7 @@ import { initializeAuth, indexedDBLocalPersistence, onAuthStateChanged, signInWi
 import { initializeFirestore, persistentLocalCache, collection, doc, setDoc, onSnapshot } from 'firebase/firestore';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { dateKey, upcoming } from './mensili.mjs';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyD7AtBJZeSA5byhC_8vhnunk29Edi-6X9c',
@@ -106,7 +107,6 @@ window.claude = {
 /* ---------- sveglie ---------- */
 const pad = n => String(n).padStart(2, '0');
 const parseKey = k => { const [a, b, c] = k.split('-').map(Number); return new Date(a, b - 1, c); };
-const keyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 function hashId(s) { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h) % 2000000000 + 1; }
 const DEF_TIMES = '13:00, 18:00';
 
@@ -126,34 +126,33 @@ function computeAlarms(weeks, settings) {
       if (m && +m[1] === h) { mi = +m[2]; body = text.slice(m[0].length); }
       const d = parseKey(dk); d.setHours(h, mi, 0, 0);
       const at = d.getTime() - lead * 60000;
-      if (at > now + 5000 && at < now + 60 * 864e5) {
+      if (at > now + 5000) {
         out.push({ id: hashId('a' + k), at, title: 'Appuntamento ' + pad(h) + ':' + pad(mi), body });
       }
     }
   }
-  if (settings.dr !== false) {
-    const times = String(settings.drt ?? DEF_TIMES).split(/[,;\s]+/).map(t => t.trim()).filter(Boolean)
-      .map(t => t.match(/^(\d{1,2})[:.]?(\d{2})?$/)).filter(Boolean).map(m => [+m[1], +(m[2] || 0)]).filter(([h, mi]) => h < 24 && mi < 60);
-    const days = settings.drd || [1, 2, 3, 4, 5, 6];
-    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
-    for (let i = 0; i < 21; i++) {
-      const d = new Date(t0); d.setDate(d.getDate() + i);
-      if (!days.includes(d.getDay())) continue;
-      for (const [h, mi] of times) {
-        const x = new Date(d); x.setHours(h, mi, 0, 0);
-        if (x.getTime() <= now + 5000) continue;
-        out.push({ id: hashId('d' + keyOf(d) + h + ':' + mi), at: x.getTime(), title: 'Agenda', body: h < 14 ? 'Segna com\'è andata la mattina' : 'Segna com\'è andata la giornata' });
-      }
+  // promemoria mensili: un anno intero già programmato, così suonano anche se l'app resta chiusa
+  for (const r of settings.rm || []) {
+    for (const d of upcoming(r)) {
+      if (d.getTime() <= now + 5000) continue;
+      out.push({ id: hashId('m' + r.id + dateKey(d)), at: d.getTime(), title: 'Promemoria mensile', body: r.text });
     }
   }
-  out.sort((a, b) => a.at - b.at);
-  return out.slice(0, 400);
+  return out.sort((a, b) => a.at - b.at);
+}
+// Regola del promemoria: i singoli giorni li programma il telefono (AlarmScheduler), anche ad app chiusa
+function reminderRule(settings) {
+  if (settings.dr === false) return null;
+  const times = String(settings.drt ?? DEF_TIMES).split(/[,;\s]+/).map(t => t.trim()).filter(Boolean)
+    .map(t => t.match(/^(\d{1,2})[:.]?(\d{2})?$/)).filter(Boolean).map(m => [+m[1], +(m[2] || 0)]).filter(([h, mi]) => h < 24 && mi < 60)
+    .map(([h, mi]) => ({ h, mi, body: h < 14 ? 'Segna com\'è andata la mattina' : 'Segna com\'è andata la giornata' }));
+  return { times, days: settings.drd || [1, 2, 3, 4, 5, 6] };
 }
 function scheduleNow() {
   if (!native || !lastData) return;
   const [weeks, settings] = lastData;
   const alarms = computeAlarms(weeks, settings);
-  const opts = { alarms, snooze: settings.sn || 10, vibra: !!settings.vb };
+  const opts = { alarms, reminder: reminderRule(settings), snooze: settings.sn || 10, vibra: !!settings.vb };
   const sig = JSON.stringify(opts);
   if (sig === lastSent) return;
   lastSent = sig;
@@ -183,11 +182,12 @@ window.agendaSettingsExtra = (before, settings) => {
     <input id="xDrt" value="${String(settings.drt ?? DEF_TIMES).replace(/"/g, '')}" inputmode="text" autocomplete="off">
     <label>Giorni del promemoria</label>
     <div style="display:flex;flex-wrap:wrap;gap:6px">${DN.map(([n, l]) => `<label style="display:flex;align-items:center;gap:4px;margin:0;color:inherit"><input type="checkbox" class="xDd" value="${n}" style="width:20px;min-height:20px"${days.includes(n) ? ' checked' : ''}>${l}</label>`).join('')}</div>
+    <div id="xMens"></div>
     <label for="xSn">Posticipa di</label>
     ${sel('xSn', [[5, '5 minuti'], [10, '10 minuti'], [15, '15 minuti'], [30, '30 minuti']], settings.sn || 10)}
     <label style="display:flex;align-items:center;gap:10px;margin-top:14px"><input type="checkbox" id="xVb" style="width:22px;min-height:22px"${settings.vb ? ' checked' : ''}> Solo vibrazione (senza suono)</label>
     <div class="acts" style="margin-top:12px"><button type="button" class="b" id="xPerm">Permessi sveglie</button><button type="button" class="b" id="xTest">Prova sveglia</button></div>
-  ` : '';
+  ` : '<div id="xMens"></div>';
   box.innerHTML += `
     <h2 style="margin:22px 0 4px;font-size:19px">Account</h2>
     <p class="hint">Collegato come ${(auth.currentUser && auth.currentUser.email || '').replace(/</g, '')}</p>
@@ -276,7 +276,7 @@ function importUI() {
     try {
       e.style.color = '#6f6a63'; e.textContent = 'Importazione in corso…';
       for (const id in d.weeks || {}) if (/^w\d{4}-\d{2}$/.test(id)) await setDoc(doc(c, id), d.weeks[id]);
-      if (d.settings) await setDoc(doc(c, 'settings'), d.settings);
+      if (d.settings) await setDoc(doc(c, 'settings'), d.settings, { merge: true }); // merge: non cancella i promemoria mensili
       if (typeof d.gnote === 'string') await setDoc(doc(c, 'notes'), { text: d.gnote });
       ov.remove();
       alertBox('Dati importati!');

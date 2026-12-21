@@ -12,6 +12,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -67,7 +68,7 @@ final class AlarmScheduler {
         addFuture(all, ids, AlarmStore.load(c), now);
         addFuture(all, ids, AlarmStore.snoozed(c), now);
         addFuture(all, ids, reminders(AlarmStore.reminder(c), now), now);
-        all.sort((a, b) -> Long.compare(a.optLong("at"), b.optLong("at")));
+        Collections.sort(all, (a, b) -> Long.compare(a.optLong("at"), b.optLong("at")));
         if (all.size() > MAX_ALARMS) all = all.subList(0, MAX_ALARMS);
 
         Set<Integer> wanted = new HashSet<>();

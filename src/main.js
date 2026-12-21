@@ -106,7 +106,6 @@ window.claude = {
 /* ---------- sveglie ---------- */
 const pad = n => String(n).padStart(2, '0');
 const parseKey = k => { const [a, b, c] = k.split('-').map(Number); return new Date(a, b - 1, c); };
-const keyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 function hashId(s) { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h) % 2000000000 + 1; }
 const DEF_TIMES = '13:00, 18:00';
 
@@ -126,34 +125,26 @@ function computeAlarms(weeks, settings) {
       if (m && +m[1] === h) { mi = +m[2]; body = text.slice(m[0].length); }
       const d = parseKey(dk); d.setHours(h, mi, 0, 0);
       const at = d.getTime() - lead * 60000;
-      if (at > now + 5000 && at < now + 60 * 864e5) {
+      if (at > now + 5000) {
         out.push({ id: hashId('a' + k), at, title: 'Appuntamento ' + pad(h) + ':' + pad(mi), body });
       }
     }
   }
-  if (settings.dr !== false) {
-    const times = String(settings.drt ?? DEF_TIMES).split(/[,;\s]+/).map(t => t.trim()).filter(Boolean)
-      .map(t => t.match(/^(\d{1,2})[:.]?(\d{2})?$/)).filter(Boolean).map(m => [+m[1], +(m[2] || 0)]).filter(([h, mi]) => h < 24 && mi < 60);
-    const days = settings.drd || [1, 2, 3, 4, 5, 6];
-    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
-    for (let i = 0; i < 21; i++) {
-      const d = new Date(t0); d.setDate(d.getDate() + i);
-      if (!days.includes(d.getDay())) continue;
-      for (const [h, mi] of times) {
-        const x = new Date(d); x.setHours(h, mi, 0, 0);
-        if (x.getTime() <= now + 5000) continue;
-        out.push({ id: hashId('d' + keyOf(d) + h + ':' + mi), at: x.getTime(), title: 'Agenda', body: h < 14 ? 'Segna com\'è andata la mattina' : 'Segna com\'è andata la giornata' });
-      }
-    }
-  }
-  out.sort((a, b) => a.at - b.at);
-  return out.slice(0, 400);
+  return out.sort((a, b) => a.at - b.at);
+}
+// Regola del promemoria: i singoli giorni li programma il telefono (AlarmScheduler), anche ad app chiusa
+function reminderRule(settings) {
+  if (settings.dr === false) return null;
+  const times = String(settings.drt ?? DEF_TIMES).split(/[,;\s]+/).map(t => t.trim()).filter(Boolean)
+    .map(t => t.match(/^(\d{1,2})[:.]?(\d{2})?$/)).filter(Boolean).map(m => [+m[1], +(m[2] || 0)]).filter(([h, mi]) => h < 24 && mi < 60)
+    .map(([h, mi]) => ({ h, mi, body: h < 14 ? 'Segna com\'è andata la mattina' : 'Segna com\'è andata la giornata' }));
+  return { times, days: settings.drd || [1, 2, 3, 4, 5, 6] };
 }
 function scheduleNow() {
   if (!native || !lastData) return;
   const [weeks, settings] = lastData;
   const alarms = computeAlarms(weeks, settings);
-  const opts = { alarms, snooze: settings.sn || 10, vibra: !!settings.vb };
+  const opts = { alarms, reminder: reminderRule(settings), snooze: settings.sn || 10, vibra: !!settings.vb };
   const sig = JSON.stringify(opts);
   if (sig === lastSent) return;
   lastSent = sig;

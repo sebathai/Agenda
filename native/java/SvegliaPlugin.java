@@ -22,9 +22,6 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
-
 @CapacitorPlugin(name = "Sveglia")
 public class SvegliaPlugin extends Plugin {
 
@@ -34,14 +31,8 @@ public class SvegliaPlugin extends Plugin {
         try {
             JSArray arr = call.getArray("alarms", new JSArray());
             AlarmStore.setOptions(ctx, call.getInt("snooze", 10), call.getBoolean("vibra", false));
-            AlarmScheduler.cancelAll(ctx);
-            JSONArray keep = new JSONArray();
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject a = arr.getJSONObject(i);
-                AlarmScheduler.set(ctx, a.getInt("id"), a.getLong("at"), a.optString("title", "Agenda"), a.optString("body", ""));
-                keep.put(a);
-            }
-            AlarmStore.save(ctx, keep);
+            AlarmStore.save(ctx, arr, call.getObject("reminder", null));
+            AlarmScheduler.refresh(ctx);
             call.resolve();
         } catch (Exception e) {
             call.reject("Errore sveglie: " + e.getMessage());

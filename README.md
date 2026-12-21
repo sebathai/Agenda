@@ -4,6 +4,7 @@ App Android dell'agenda settimanale, con salvataggio su Firebase e sveglie per a
 
 ## Promemoria mensili
 Premi **+** negli Appuntamenti e scrivi per esempio `ogni 16 alle 9 F24`, oppure accendi **Ripeti ogni mese**.
+Li trovi tutti anche in **Impostazioni**, sotto il promemoria diario, da cui sono indipendenti.
 La sveglia suona all'ora scritta, ogni mese. Quando segni la scadenza come fatta, passa a quella del mese dopo.
 
 ## Come si crea l'app

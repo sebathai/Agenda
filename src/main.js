@@ -182,11 +182,12 @@ window.agendaSettingsExtra = (before, settings) => {
     <input id="xDrt" value="${String(settings.drt ?? DEF_TIMES).replace(/"/g, '')}" inputmode="text" autocomplete="off">
     <label>Giorni del promemoria</label>
     <div style="display:flex;flex-wrap:wrap;gap:6px">${DN.map(([n, l]) => `<label style="display:flex;align-items:center;gap:4px;margin:0;color:inherit"><input type="checkbox" class="xDd" value="${n}" style="width:20px;min-height:20px"${days.includes(n) ? ' checked' : ''}>${l}</label>`).join('')}</div>
+    <div id="xMens"></div>
     <label for="xSn">Posticipa di</label>
     ${sel('xSn', [[5, '5 minuti'], [10, '10 minuti'], [15, '15 minuti'], [30, '30 minuti']], settings.sn || 10)}
     <label style="display:flex;align-items:center;gap:10px;margin-top:14px"><input type="checkbox" id="xVb" style="width:22px;min-height:22px"${settings.vb ? ' checked' : ''}> Solo vibrazione (senza suono)</label>
     <div class="acts" style="margin-top:12px"><button type="button" class="b" id="xPerm">Permessi sveglie</button><button type="button" class="b" id="xTest">Prova sveglia</button></div>
-  ` : '';
+  ` : '<div id="xMens"></div>';
   box.innerHTML += `
     <h2 style="margin:22px 0 4px;font-size:19px">Account</h2>
     <p class="hint">Collegato come ${(auth.currentUser && auth.currentUser.email || '').replace(/</g, '')}</p>

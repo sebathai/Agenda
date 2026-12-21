@@ -309,10 +309,10 @@ function freeHour(dk){
   for(let x=from;x<=settings.end;x++)if(!es[x])return x;
   return Math.min(Math.max(from,settings.start),23);
 }
-function quickAdd(ed){
+function quickAdd(ed,rep){
   if(!(ed&&(ed.dk||ed.rem)))ed=null;
   const er=ed&&ed.rem||null;
-  open(`<h2>${er?'Modifica promemoria mensile':ed?'Modifica appuntamento':'Nuovo appuntamento'}</h2><form id="qf"><input id="qi" placeholder="es. domani alle 10 sopralluogo Rossi" autocomplete="off" enterkeyhint="done">${M?`<label class="rep"><input type="checkbox" id="qR"${er?' checked':''}> Ripeti ogni mese</label>`:''}<div class="pv" id="pv"></div><p class="hint">Scrivi giorno e ora come ti viene: oggi, domani, venerdì, 12/12, 15 dicembre, tra 3 giorni, alle 9, ore 14:30, alle 3 del pomeriggio… Per tasse e pagamenti: ogni 16 alle 9 F24.</p><div class="acts">${ed?'<button type="button" class="b del" id="qDel">Elimina</button>':''}<button type="button" class="b" id="qNo">Annulla</button><button class="b pri" id="qOk">${ed?'Salva':'Aggiungi'}</button></div></form>`);
+  open(`<h2>${er?'Modifica promemoria mensile':ed?'Modifica appuntamento':rep?'Nuovo promemoria mensile':'Nuovo appuntamento'}</h2><form id="qf"><input id="qi" placeholder="${rep?'es. il 16 alle 9 F24':'es. domani alle 10 sopralluogo Rossi'}" autocomplete="off" enterkeyhint="done">${M?`<label class="rep"><input type="checkbox" id="qR"${er||rep?' checked':''}> Ripeti ogni mese</label>`:''}<div class="pv" id="pv"></div><p class="hint">Scrivi giorno e ora come ti viene: oggi, domani, venerdì, 12/12, 15 dicembre, tra 3 giorni, alle 9, ore 14:30, alle 3 del pomeriggio… Per tasse e pagamenti: ogni 16 alle 9 F24.</p><div class="acts">${ed?'<button type="button" class="b del" id="qDel">Elimina</button>':''}<button type="button" class="b" id="qNo">Annulla</button><button class="b pri" id="qOk">${ed?'Salva':'Aggiungi'}</button></div></form>`);
   const pv=$('#pv'),qR=$('#qR');let res=null,wasRep=false;
   if(er){const qi=$('#qi');qi.value='il '+er.day+' alle '+er.h+(er.mi?':'+pad(er.mi):'')+(er.h<7?' di mattina':'')+' '+er.text;
     $('#qDel').onclick=()=>{close();delRem(er.id);toast('Promemoria mensile eliminato',()=>putRem(er))}}
@@ -321,7 +321,7 @@ function quickAdd(ed){
     $('#qDel').onclick=()=>{const old=getEntry(ed.dk,ed.h);setEntry(ed.dk,ed.h,'');close();toast('Appuntamento eliminato',()=>{setEntry(ed.dk,ed.h,old,true);const id=wid(parse(ed.dk)),w=JSON.parse(JSON.stringify(week(id)));w.appt=w.appt||{};w.appt[ed.dk+'|'+ed.h]=true;weeks[id]=w;persist(id);render()})}}
   const upd=()=>{
     const v=$('#qi').value.trim();
-    if(!v){pv.className='pv';pv.innerHTML='<span>Qui vedi dove lo metto.</span>';$('#qOk').disabled=true;res=null;if(wasRep&&!er)qR.checked=false;wasRep=false;return}
+    if(!v){pv.className='pv';pv.innerHTML='<span>Qui vedi dove lo metto.</span>';$('#qOk').disabled=true;res=null;if(wasRep&&!er)qR.checked=!!rep;wasRep=false;return}
     const pr=M?parseRep(v):{s:v,rep:false};if(pr.rep&&!wasRep)qR.checked=true;wasRep=pr.rep;
     const p=parseQ(pr.s);
     if(M&&qR.checked){
@@ -402,6 +402,12 @@ function setSheet(){
   let pc=settings.col||'#c8bfb3';sh.querySelector('.pal').onclick=e=>{const b=e.target.closest('.sw');if(!b)return;pc=b.dataset.c;sh.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===b));$('#palN').textContent=b.title;applyColor(pc)};
   $('#sRst').onclick=()=>{['kd','kn','ku'].forEach(k=>$('#'+k).value=1);$('#nl').value=5;$('#nl').onchange();live()};
   const ex=window.agendaSettingsExtra?window.agendaSettingsExtra(sh.querySelector('#sf .acts'),settings):null;
+  const mb=$('#xMens');
+  if(mb&&M){
+    mb.innerHTML=`<label>Promemoria mensili</label><ul class="res" style="margin:0">${[...rems()].sort((a,b)=>a.day-b.day||hm(a).localeCompare(hm(b))).map(r=>`<li><button type="button" data-r="${esc(r.id)}"><small>Ogni mese il ${r.day} · ${hm(r)}</small><b>${esc(r.text)}</b></button></li>`).join('')||'<li class="hint" style="margin:0">Nessuno per ora. Puoi aggiungerne quanti vuoi, per tasse, affitto, bollette…</li>'}</ul><button type="button" class="b" id="mAdd" style="margin-top:10px">+ Aggiungi promemoria mensile</button>`;
+    /* prima salva le impostazioni aperte, così le modifiche non si perdono */
+    mb.onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.r;$('#sf').requestSubmit();if(id)openRem(id);else quickAdd(null,true)};
+  }
   $('#sf').onsubmit=e=>{e.preventDefault();let a=+$('#s1').value,b=+$('#s2').value;if(b<a)[a,b]=[b,a];settings={...settings,start:a,end:b,kd:+$('#kd').value,kn:+$('#kn').value,ku:+$('#ku').value,nl:+$('#nl').value,col:pc,...(ex?ex():{})};persist('settings');render();close()};
 }
 

@@ -321,7 +321,7 @@ function quickAdd(ed){
     $('#qDel').onclick=()=>{const old=getEntry(ed.dk,ed.h);setEntry(ed.dk,ed.h,'');close();toast('Appuntamento eliminato',()=>{setEntry(ed.dk,ed.h,old,true);const id=wid(parse(ed.dk)),w=JSON.parse(JSON.stringify(week(id)));w.appt=w.appt||{};w.appt[ed.dk+'|'+ed.h]=true;weeks[id]=w;persist(id);render()})}}
   const upd=()=>{
     const v=$('#qi').value.trim();
-    if(!v){pv.className='pv';pv.innerHTML='<span>Qui vedi dove lo metto.</span>';$('#qOk').disabled=true;res=null;return}
+    if(!v){pv.className='pv';pv.innerHTML='<span>Qui vedi dove lo metto.</span>';$('#qOk').disabled=true;res=null;if(wasRep&&!er)qR.checked=false;wasRep=false;return}
     const pr=M?parseRep(v):{s:v,rep:false};if(pr.rep&&!wasRep)qR.checked=true;wasRep=pr.rep;
     const p=parseQ(pr.s);
     if(M&&qR.checked){
